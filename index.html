@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رحلة الغذاء الذكي 🍎</title>
+<style>
+    body {margin:0; font-family:Arial, sans-serif; background:#a0e7e5; overflow:hidden;}
+    #game-container {position:relative; width:100%; height:100vh; overflow:hidden; touch-action:none;}
+    #player {position:absolute; bottom:20px; left:50%; transform:translateX(-50%); width:50px; height:80px; background:#f4a261; border-radius:15px; display:flex; justify-content:center; align-items:center; font-size:30px;}
+    .food {position:absolute; top:-50px; font-size:30px;}
+    #score-display {position:absolute; top:10px; left:50%; transform:translateX(-50%); background:#fff3; padding:10px 20px; border-radius:10px; font-size:18px; font-weight:bold;}
+    #end-message {position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:white; padding:20px; border-radius:15px; text-align:center; display:none; width:90%; max-width:400px;}
+    #restart-btn {margin-top:15px; padding:10px 20px; font-size:16px; border:none; border-radius:10px; background:#2a9d8f; color:white; cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="game-container">
+    <div id="player">👧🏽</div>
+    <div id="score-display">النقاط: 0</div>
+    <div id="end-message">
+        <div id="final-text"></div>
+        <div id="final-info" style="margin-top:10px;"></div>
+        <button id="restart-btn">إعادة اللعبة</button>
+    </div>
+</div>
+
+<script>
+const container = document.getElementById('game-container');
+const player = document.getElementById('player');
+const scoreDisplay = document.getElementById('score-display');
+const endMessage = document.getElementById('end-message');
+const finalText = document.getElementById('final-text');
+const finalInfo = document.getElementById('final-info');
+const restartBtn = document.getElementById('restart-btn');
+
+let score = 0;
+let playerX = container.offsetWidth/2 - 25;
+let moveLeft=false, moveRight=false;
+let foods = [];
+let gameInterval, spawnInterval;
+
+// أصوات
+const healthySound = new Audio("https://www.soundjay.com/buttons/sounds/button-09.mp3");
+const unhealthySound = new Audio("https://www.soundjay.com/buttons/sounds/button-10.mp3");
+
+// أطعمة
+const healthyFoods = ['🥗','🍎','🥕','🐟','🍞','💧'];
+const unhealthyFoods = ['🍔','🍟','🍩','🥤'];
+
+// حركة اللاعب
+function updatePlayer(){
+    if(moveLeft) playerX -= 8;
+    if(moveRight) playerX += 8;
+    if(playerX < 0) playerX = 0;
+    if(playerX > container.offsetWidth - 50) playerX = container.offsetWidth - 50;
+    player.style.left = playerX + 'px';
+}
+
+// توليد الأطعمة
+function spawnFood(){
+    const food = document.createElement('div');
+    const type = Math.random() < 0.6 ? 'healthy' : 'unhealthy';
+    food.className = 'food';
+    food.textContent = type==='healthy'? healthyFoods[Math.floor(Math.random()*healthyFoods.length)] : unhealthyFoods[Math.floor(Math.random()*unhealthyFoods.length)];
+    food.dataset.type = type;
+    food.style.left = Math.random()*(container.offsetWidth-30) + 'px';
+    food.style.top = '-50px';
+    container.appendChild(food);
+    foods.push(food);
+}
+
+// تحريك الأطعمة
+function moveFoods(){
+    foods.forEach((food, index)=>{
+        let top = parseFloat(food.style.top);
+        top += 4;
+        food.style.top = top + 'px';
+
+        // تحقق الاصطدام
+        if(top + 30 >= container.offsetHeight - 20 &&
+           parseFloat(food.style.left) + 30 > playerX &&
+           parseFloat(food.style.left) < playerX + 50){
+            if(food.dataset.type === 'healthy'){score++; healthySound.play();}
+            else {score--; unhealthySound.play();}
+            scoreDisplay.textContent = 'النقاط: ' + score;
+            container.removeChild(food);
+            foods.splice(index,1);
+        }
+
+        // إزالة الطعام إذا خرج من الشاشة
+        else if(top > container.offsetHeight){
+            container.removeChild(food);
+            foods.splice(index,1);
+        }
+    });
+}
+
+// النهاية
+function endGame(){
+    clearInterval(gameInterval);
+    clearInterval(spawnInterval);
+    foods.forEach(f=>container.removeChild(f));
+    foods=[];
+
+    // تحديد الحالة
+    const total = score + Math.max(0,-score); // نقاط صحية
+    const healthyPercent = Math.max(0,score)/10*100; // تقدير تقريبي
+
+    let message = '', info='';
+    if(healthyPercent >= 70){
+        message = "رائع! جسمك ممتنّ لك 🌟 استمر في أسلوب حياتك الصحي!";
+        info = "تناول الأطعمة الغنية بالألياف يساعد على الشعور بالشبع ويحافظ على صحة الجهاز الهضمي.";
+    } else if(healthyPercent >=30){
+        message = "جيد! أنت في الطريق الصحيح 👏 حاول اختيار الطعام الصحي أكثر المرات القادمة.";
+        info = "تناول الماء قبل الوجبات يساعدك على التحكم بالجوع.";
+    } else{
+        message = "أوه لا! يبدو أنك أكثرت من الوجبات السريعة 😅 حاول التوازن في المرة القادمة.";
+        info = "ممارسة الرياضة 30 دقيقة يوميًا تساعد على تحسين المزاج والحفاظ على اللياقة.";
+    }
+
+    finalText.textContent = message;
+    finalInfo.textContent = info;
+    endMessage.style.display='block';
+}
+
+// تشغيل اللعبة
+function startGame(){
+    score=0;
+    scoreDisplay.textContent='النقاط: 0';
+    endMessage.style.display='none';
+    playerX = container.offsetWidth/2 - 25;
+    foods.forEach(f=>container.removeChild(f));
+    foods=[];
+    gameInterval = setInterval(()=>{
+        updatePlayer();
+        moveFoods();
+        if(score>=10) endGame();
+    }, 20);
+    spawnInterval = setInterval(spawnFood, 1000);
+}
+
+// تحكم الأسهم واللمس
+document.addEventListener('keydown', e=>{
+    if(e.key==='ArrowLeft') moveLeft=true;
+    if(e.key==='ArrowRight') moveRight=true;
+});
+document.addEventListener('keyup', e=>{
+    if(e.key==='ArrowLeft') moveLeft=false;
+    if(e.key==='ArrowRight') moveRight=false;
+});
+
+// اللمس للجوال
+let touchStartX = null;
+container.addEventListener('touchstart', e=>{touchStartX = e.touches[0].clientX;});
+container.addEventListener('touchmove', e=>{
+    if(touchStartX!==null){
+        let delta = e.touches[0].clientX - touchStartX;
+        playerX += delta;
+        if(playerX < 0) playerX =0;
+        if(playerX>container.offsetWidth-50) playerX=container.offsetWidth-50;
+        player.style.left = playerX+'px';
+        touchStartX = e.touches[0].clientX;
+    }
+});
+container.addEventListener('touchend', e=>{touchStartX=null;});
+
+restartBtn.addEventListener('click', startGame);
+
+startGame();
+</script>
+</body>
+</html>
